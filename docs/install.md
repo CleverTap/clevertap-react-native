@@ -133,32 +133,32 @@ dependencies {
     implementation 'com.google.android.gms:play-services-base:17.6.0'
     implementation 'com.google.firebase:firebase-messaging:21.0.0'
     implementation 'com.google.android.material:material:1.4.0'          //Mandatory for App Inbox
-    implementation 'com.google.android.exoplayer:exoplayer:2.19.1'      //Optional for Audio/Video
-    implementation 'com.google.android.exoplayer:exoplayer-hls:2.19.1'  //Optional for Audio/Video
-    implementation 'com.google.android.exoplayer:exoplayer-ui:2.19.1'   //Optional for Audio/Video
+    implementation 'androidx.media3:media3-exoplayer:1.4.0'      //Optional for Audio/Video
+    implementation 'androidx.media3:media3-exoplayer-hls:1.4.0'  //Optional for Audio/Video
+    implementation 'androidx.media3:media3-ui:1.4.0'             //Optional for Audio/Video
     //implementation 'com.google.android.gms:play-services-ads:19.0.1'
 
 
     //clevertap
-    implementation 'com.clevertap.android:clevertap-android-sdk:8.6.0'
+    implementation 'com.clevertap.android:clevertap-android-sdk:9.0.0'
 
 
     // other libs
 	implementation 'com.github.bumptech.glide:glide:4.12.0' //Mandatory for App Inbox
 	
-    //Note - ExoPlayer/AndroidX Media3 dependencies are optional but all 3 are required for Audio/Video Inbox and InApp Messages
+    //Note - AndroidX Media3 dependencies are optional but all 3 are required for Audio/Video Inbox and InApp Messages
 }
 ```
 
-### Migrating from `Exoplayer` to `AndroidX Media3` (Optional)
+### Migrating from `Exoplayer` to `AndroidX Media3`
 
-Clevertap ReactNative SDK supports `AndroidX Media3` from `v3.0.0+` to replace the deprecated `ExoPlayer` libraries. For migration change the following dependencies.
+Clevertap ReactNative SDK supports `AndroidX Media3` from `v3.0.0+` to replace the deprecated `ExoPlayer` libraries. From `v5.0.0` ExoPlayer is no longer supported, so apps that still use ExoPlayer must move to Media3 before updating. Change the following dependencies.
 
 |         Old Dependency | New Dependency      |
 |-----------------------:|:--------------------|
-|     `com.google.android.exoplayer:exoplayer:2.19.1` | `androidx.media3:media3-exoplayer:1.1.1`     |
-| `com.google.android.exoplayer:exoplayer-hls:2.19.1` | `androidx.media3:media3-exoplayer-hls:1.1.1` |
-|  `com.google.android.exoplayer:exoplayer-ui:2.19.1` | `androidx.media3:media3-ui:1.1.1`  |
+|     `com.google.android.exoplayer:exoplayer:2.19.1` | `androidx.media3:media3-exoplayer:1.4.0`     |
+| `com.google.android.exoplayer:exoplayer-hls:2.19.1` | `androidx.media3:media3-exoplayer-hls:1.4.0` |
+|  `com.google.android.exoplayer:exoplayer-ui:2.19.1` | `androidx.media3:media3-ui:1.4.0`  |
 
 
 ## Manual Linking

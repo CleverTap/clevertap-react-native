@@ -1,6 +1,24 @@
 Change Log
 ==========
 
+Version 5.0.0 *(TBD)*
+-------------------------------------------
+**Breaking Changes**
+* **[Android Platform]**
+  * ExoPlayer (`com.google.android.exoplayer2`) is no longer supported. Apps must use AndroidX Media3 for audio and video In-Apps and App Inbox messages. Add Media3 before updating. See [Migrating from Exoplayer to AndroidX Media3](docs/install.md#migrating-from-exoplayer-to-androidx-media3).
+* The minimum supported React Native version is now 0.76.0.
+
+**What's new**
+* **[Android Platform]**
+  * Supports [CleverTap Android SDK v9.0.0](https://github.com/CleverTap/clevertap-android-sdk/blob/master/docs/CTCORECHANGELOG.md#version-900-december-3-2026).
+  * Adds support for Android 17. Apps that target Android 17 (API 37) need a recent Android Gradle Plugin and Gradle in their own project.
+  * App Inbox videos continue from where they were left, show a play button when not playing, and use one player for all rows.
+  * Queued events are sent as soon as the app moves to the background.
+
+**Bug Fixes**
+* **[Android Platform]**
+  * Fixes two SDK instances being created for the same account when it is first used from different threads at the same time.
+
 Version 4.6.0 *(November 20 2026)*
 -------------------------------------------
 **What's new**
