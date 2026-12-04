@@ -40,6 +40,8 @@ source 'https://cdn.cocoapods.org/'
 
 Keep the `cdn.cocoapods.org` line. It is still needed so other pods (for example SDWebImage) resolve. Both lines are required: once a Podfile declares any `source`, CocoaPods stops using the default CDN automatically. Existing installs keep working with no change. After editing the Podfile, run `pod install` from your `ios` directory.
 
+The minimum iOS deployment target is now iOS 15.0 (CleverTap iOS SDK 7.9.1 and later). Raise your app's iOS deployment target to 15.0 or higher. Your Podfile may also need a `post_install` hook that raises every pod target to iOS 15, because some dependencies (for example SDWebImage) declare lower minimums.
+
 ### iOS with podspec
 - Add `pod 'clevertap-react-native', :path => '../node_modules/clevertap-react-native'` as a dependency in your ios/Podfile.
 
@@ -133,20 +135,20 @@ dependencies {
     implementation 'com.google.android.gms:play-services-base:17.6.0'
     implementation 'com.google.firebase:firebase-messaging:21.0.0'
     implementation 'com.google.android.material:material:1.4.0'          //Mandatory for App Inbox
-    implementation 'com.google.android.exoplayer:exoplayer:2.19.1'      //Optional for Audio/Video
-    implementation 'com.google.android.exoplayer:exoplayer-hls:2.19.1'  //Optional for Audio/Video
-    implementation 'com.google.android.exoplayer:exoplayer-ui:2.19.1'   //Optional for Audio/Video
+    implementation 'androidx.media3:media3-exoplayer:1.1.1'      //Optional for Audio/Video
+    implementation 'androidx.media3:media3-exoplayer-hls:1.1.1'  //Optional for Audio/Video
+    implementation 'androidx.media3:media3-ui:1.1.1'             //Optional for Audio/Video
     //implementation 'com.google.android.gms:play-services-ads:19.0.1'
 
 
     //clevertap
-    implementation 'com.clevertap.android:clevertap-android-sdk:8.6.0'
+    implementation 'com.clevertap.android:clevertap-android-sdk:9.0.0'
 
 
     // other libs
 	implementation 'com.github.bumptech.glide:glide:4.12.0' //Mandatory for App Inbox
 	
-    //Note - ExoPlayer/AndroidX Media3 dependencies are optional but all 3 are required for Audio/Video Inbox and InApp Messages
+    //Note - AndroidX Media3 dependencies are optional but all 3 are required for Audio/Video Inbox and InApp Messages (ExoPlayer is no longer supported from CleverTap Android SDK 9.0.0)
 }
 ```
 
