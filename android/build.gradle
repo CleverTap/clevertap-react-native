@@ -73,4 +73,6 @@ dependencies {
     implementation 'androidx.core:core-ktx:1.9.0'
     compileOnly 'androidx.annotation:annotation:1.2.0'
     testImplementation 'junit:junit:4.13.2'
+    // android.jar only has stubs for org.json; the custom template JSON parsing tests need the real one.
+    testImplementation 'org.json:json:20240303'
 }

@@ -53,11 +53,8 @@ class CleverTapListenerProxy private constructor(private val accountId: String) 
          */
         @JvmStatic
         fun attachToInstance(instance: CleverTapAPI) {
+            // Non-null since CleverTap Android SDK 9.0.0 (every instance has an account id).
             val accountId = instance.accountId
-            if (accountId == null) {
-                Log.e(LOG_TAG, "Cannot attach listeners: instance has no accountId")
-                return
-            }
             val proxy = synchronized(proxies) {
                 proxies.getOrPut(accountId) { CleverTapListenerProxy(accountId) }
             }
@@ -149,10 +146,7 @@ class CleverTapListenerProxy private constructor(private val accountId: String) 
     // InAppNotificationListener
     override fun onShow(ctInAppNotification: CTInAppNotification) {
         val params = Arguments.createMap()
-        val data = ctInAppNotification.jsonDescription
-        if (data != null) {
-            params.putMap("data", CleverTapUtils.convertObjectToWritableMap(data))
-        }
+        params.putMap("data", CleverTapUtils.convertObjectToWritableMap(ctInAppNotification.jsonDescription))
         emit(CleverTapEvent.CLEVERTAP_IN_APP_NOTIFICATION_SHOWED, params)
     }
 

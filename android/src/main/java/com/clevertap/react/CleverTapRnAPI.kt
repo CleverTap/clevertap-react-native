@@ -40,13 +40,12 @@ object CleverTapRnAPI {
         //    or Receiver of the app runs — so these instances provably exist before a
         //    push tap (or an FCM token refresh) is processed. A background thread turns
         //    that guarantee into a coin flip and can lose the very event we're here for.
-        // 2. CleverTapAPI.instanceWithConfig is NOT safe to call off the main thread: its
-        //    get→new→put on the static instances map has no lock, and while an instance
-        //    is being built the SDK posts a device-ID callback to the MAIN thread that
-        //    re-enters instanceWithConfig (DeviceInfo, "callback on main thread"). Built
-        //    from a background thread, that callback can find the map still empty and
-        //    construct a SECOND instance of the same account — two event queues, split
-        //    events. On the main thread the looper serializes us with that callback.
+        // 2. Since CleverTap Android SDK 9.0.0, instanceWithConfig builds instances under one
+        //    process-wide lock (CleverTapInstanceStore), so concurrent callers can no longer
+        //    create a SECOND instance of the same account (8.x had no lock here). That lock
+        //    is shared by ALL accounts: while an instance is being built, any other thread
+        //    asking for an account that does not exist yet waits for it. Building the
+        //    launch accounts here, before any UI exists, keeps that wait off the user's path.
         // The launch-time cost is small: the SDK runs its heavy work (device ID, prefs,
         // DB) on its own executors; the synchronous part is the same object construction
         // the default account above already pays.
