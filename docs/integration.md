@@ -155,6 +155,23 @@ Note: Need to use **@import CleverTapSDK;** instead of **#import <CleverTap-iOS-
         }
     }
     ```
+
+    In Kotlin, handle the nullable config that `createInstance` returns since CleverTap Android SDK 9.0.0:
+
+    ```kotlin
+    import com.clevertap.android.sdk.CleverTapInstanceConfig
+    import com.clevertap.react.CleverTapLaunchConfig
+
+    class MainApplication : CleverTapApplication(), ReactApplication {
+        // ...
+        override fun launchConfigs(): List<CleverTapLaunchConfig> {
+            val insurance = CleverTapInstanceConfig.createInstance(
+                this, "INSURANCE-ACCOUNT-ID", "INSURANCE-TOKEN", "eu1"
+            ) ?: return emptyList()
+            return listOf(CleverTapLaunchConfig(insurance))
+        }
+    }
+    ```
 4. <a name="step4"></a> Optionally override onCreate in MainActivity.java to notify CleverTap of a launch deep link  (`android/app/src/[...]/MainActivity.java`)
     ```java
     import com.clevertap.react.CleverTapRnAPI;
