@@ -31,6 +31,7 @@ Version 5.0.0 *(December 4 2026)*
 * **[Android Platform]**
   * `@Variable` fields must not be declared `final`. Remove `final` from any field you register as a variable.
   * If your app targets Android 17, Portrait-only In-Apps are not shown on tablets (600dp and up) held in landscape, except header, footer and PIP In-Apps. Select both Portrait and Landscape when you create the campaign.
+  * Wrapper versions 4.4.0 to 4.6.0 do not build with CleverTap Android SDK 9.0.0, because 9.0.0 made `JsonTemplatesProducer` internal. If your app forces core 9.0.0 onto an older wrapper (for example with a Gradle `force` or `resolutionStrategy`), upgrade to 5.0.0.
   * ExoPlayer (`com.google.android.exoplayer2`) is no longer supported. **Add AndroidX Media3 before updating**, see [Migrating from Exoplayer to AndroidX Media3](docs/install.md#migrating-from-exoplayer-to-androidx-media3). Without Media3, video and audio In-Apps are not shown, and App Inbox messages with video or audio are removed from the device.
 
 * **[iOS Platform]**

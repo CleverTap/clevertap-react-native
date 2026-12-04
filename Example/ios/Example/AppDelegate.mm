@@ -139,6 +139,9 @@
 }
 
 - (void)openURLContext:(UIOpenURLContext *)context {
+  // CleverTap tracks link attribution (UTM, referrer) from the AppDelegate openURL
+  // callback, which scenes no longer call. Pass the URL here instead.
+  [CleverTap handleOpenURL:context.URL];
   [RCTLinkingManager application:UIApplication.sharedApplication
                          openURL:context.URL
                sourceApplication:context.options.sourceApplication

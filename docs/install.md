@@ -95,7 +95,7 @@ For a React Native 0.76 app that uses `RCTAppDelegate`, which creates the window
 </dict>
 ```
 
-and add a `SceneDelegate` to your `AppDelegate.mm`. It attaches the existing window to the scene and forwards links to React Native:
+and add a `SceneDelegate` to your `AppDelegate.mm`. It attaches the existing window to the scene and forwards links to React Native. It also passes each URL to `[CleverTap handleOpenURL:]`: CleverTap records link attribution from the AppDelegate `openURL` callback, and apps using scenes no longer receive that callback, so without this call attribution is lost.
 
 ```objc
 @interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -138,6 +138,9 @@ and add a `SceneDelegate` to your `AppDelegate.mm`. It attaches the existing win
 }
 
 - (void)openURLContext:(UIOpenURLContext *)context {
+  // CleverTap tracks link attribution (UTM, referrer) from the AppDelegate openURL
+  // callback, which scenes no longer call. Pass the URL here instead.
+  [CleverTap handleOpenURL:context.URL];
   [RCTLinkingManager application:UIApplication.sharedApplication
                          openURL:context.URL
                sourceApplication:context.options.sourceApplication
