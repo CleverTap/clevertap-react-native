@@ -42,11 +42,12 @@ Keep the `cdn.cocoapods.org` line. It is still needed so other pods (for example
 
 ### iOS 15 minimum and Xcode 27
 
-CleverTap iOS SDK 7.9.1 and later need **iOS 15.0 or higher**, and Xcode 27 does not build any target below iOS 15. Two changes are needed in your app.
+Your app needs **iOS 15.1 or higher**. React Native 0.76 requires it, and an app at 15.0 cannot satisfy React-Core's pod requirements. The native CleverTap iOS SDK 7.9.1 and later has its own, lower minimum of iOS 15.0, but that does not apply to a React Native app. Xcode 27 does not build any target below iOS 15. Two changes are needed in your app.
 
-**1. Raise every deployment target to iOS 15 or higher.**
+**1. Raise your app's deployment target to iOS 15.1 or higher.**
 
-- Use `platform :ios, min_ios_version_supported` in your `ios/Podfile` (iOS 15.1 on React Native 0.76 and later), or any value of 15.0 or higher, and make sure your app target's deployment target in Xcode is 15.0 or higher.
+- Set `platform :ios, min_ios_version_supported` in your `ios/Podfile`. This is a requirement, not a suggestion: it resolves to iOS 15.1 on React Native 0.76 and tracks the minimum of whatever React Native version you have installed. If you hardcode a version instead, it must be at least what your React Native version requires (15.1 for 0.76). With `platform :ios, '15.0'`, CocoaPods fails to resolve `React-Core` during `pod install`, and the `post_install` hook below cannot help because it runs after resolution.
+- Make sure your app target's deployment target in Xcode is also 15.1 or higher.
 - Pods keep their own minimums, and some (for example SDWebImage) declare lower ones, so also raise any pod below iOS 15 in a `post_install` hook. React Native's own pods are already at 15.1 and are left alone. If you already have a `post_install` block, add the loop inside it. Do not declare a second one.
 
 ```ruby
@@ -95,7 +96,38 @@ For a React Native 0.76 app that uses `RCTAppDelegate`, which creates the window
 </dict>
 ```
 
-and add a `SceneDelegate` to your `AppDelegate.mm`. It attaches the existing window to the scene and forwards links to React Native. It also passes each URL to `[CleverTap handleOpenURL:]`: CleverTap records link attribution from the AppDelegate `openURL` callback, and apps using scenes no longer receive that callback, so without this call attribution is lost.
+then start React Native from a `SceneDelegate` instead of the `AppDelegate`. UIKit gives a link that launches the app to the scene's `connectionOptions`, not to the `AppDelegate` launch options, and `Linking.getInitialURL()` reads the launch options React Native starts with. So the scene rebuilds those launch options and starts React Native with them. Do not forward the launch link with `RCTLinkingManager` from `scene:willConnectToSession:options:` instead: that only posts a notification, which React Native listens for once JavaScript subscribes to `url` events, so a link that arrives earlier is lost. The same applies to a notification tap that launches the app: its payload is in `connectionOptions.notificationResponse`, and the scene passes it to `CleverTapReactManager` so `CleverTap.getInitialUrl()` returns the push deep link (`wzrk_dl`). Warm links are forwarded to React Native as before.
+
+The scene also passes each URL to `[CleverTap handleOpenURL:]`. CleverTap records link attribution from the AppDelegate `openURL` callback, and apps using scenes no longer receive that callback, so without this call attribution is lost.
+
+In `AppDelegate.h`, declare the start method:
+
+```objc
+- (void)startReactNativeWithLaunchOptions:(NSDictionary *)launchOptions;
+```
+
+In `AppDelegate.mm`, return `YES` at the end of `application:didFinishLaunchingWithOptions:` instead of calling `super`, and start React Native from the new method:
+
+```objc
+// at the end of application:didFinishLaunchingWithOptions:
+return YES;  // was: return [super application:application didFinishLaunchingWithOptions:launchOptions];
+
+- (void)startReactNativeWithLaunchOptions:(NSDictionary *)launchOptions {
+  [super application:UIApplication.sharedApplication didFinishLaunchingWithOptions:launchOptions];
+}
+```
+
+Then add the `SceneDelegate` to `AppDelegate.mm`. A standard React Native 0.76 `AppDelegate.mm` does not import `RCTLinkingManager`, so add these imports at the top of the file or the code below will not compile:
+
+```objc
+#import <React/RCTLinkingManager.h>
+#import <CleverTapSDK/CleverTap.h>
+#if __has_include(<CleverTapReact/CleverTapReactManager.h>)
+#import <CleverTapReact/CleverTapReactManager.h>
+#else
+#import "CleverTapReactManager.h"
+#endif
+```
 
 ```objc
 @interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -109,12 +141,54 @@ and add a `SceneDelegate` to your `AppDelegate.mm`. It attaches the existing win
                  options:(UISceneConnectionOptions *)connectionOptions {
   if (![scene isKindOfClass:[UIWindowScene class]]) { return; }
   AppDelegate *appDelegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
+
+  // Start React Native with the launch options a non-scene app would have received.
+  NSDictionary *launchOptions = [self launchOptionsFromConnectionOptions:connectionOptions];
+
+  // A notification tap that launches the app reaches the scene, not the AppDelegate launch
+  // options. Give CleverTap that payload before JavaScript calls CleverTap.getInitialUrl().
+  if (launchOptions[UIApplicationLaunchOptionsRemoteNotificationKey]) {
+    [[CleverTapReactManager sharedInstance] applicationDidLaunchWithOptions:launchOptions];
+  }
+
+  [appDelegate startReactNativeWithLaunchOptions:launchOptions];
+
   appDelegate.window.windowScene = (UIWindowScene *)scene;
   self.window = appDelegate.window;
   [self.window makeKeyAndVisible];
 
-  for (UIOpenURLContext *context in connectionOptions.URLContexts) { [self openURLContext:context]; }
-  for (NSUserActivity *activity in connectionOptions.userActivities) { [self continueUserActivity:activity]; }
+  // React Native already has this link as its initial URL, so only CleverTap needs it here.
+  for (UIOpenURLContext *context in connectionOptions.URLContexts) {
+    [CleverTap handleOpenURL:context.URL];
+  }
+}
+
+- (NSDictionary *)launchOptionsFromConnectionOptions:(UISceneConnectionOptions *)connectionOptions {
+  NSMutableDictionary *launchOptions = [NSMutableDictionary new];
+  NSDictionary *notificationUserInfo = connectionOptions.notificationResponse.notification.request.content.userInfo;
+  if (notificationUserInfo) {
+    launchOptions[UIApplicationLaunchOptionsRemoteNotificationKey] = notificationUserInfo;
+  }
+  UIOpenURLContext *urlContext = connectionOptions.URLContexts.anyObject;
+  if (urlContext) {
+    launchOptions[UIApplicationLaunchOptionsURLKey] = urlContext.URL;
+    if (urlContext.options.sourceApplication) {
+      launchOptions[UIApplicationLaunchOptionsSourceApplicationKey] = urlContext.options.sourceApplication;
+    }
+    if (urlContext.options.annotation) {
+      launchOptions[UIApplicationLaunchOptionsAnnotationKey] = urlContext.options.annotation;
+    }
+  }
+  for (NSUserActivity *activity in connectionOptions.userActivities) {
+    if ([activity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb]) {
+      launchOptions[UIApplicationLaunchOptionsUserActivityDictionaryKey] = @{
+        UIApplicationLaunchOptionsUserActivityTypeKey : activity.activityType,
+        @"UIApplicationLaunchOptionsUserActivityKey" : activity,
+      };
+      break;
+    }
+  }
+  return launchOptions;
 }
 
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
