@@ -6,7 +6,8 @@ Version 5.0.0 *(December 4 2026)*
 **What's new**
 * **[Android Platform]**
   * Supports [CleverTap Android SDK v9.0.0](https://github.com/CleverTap/clevertap-android-sdk/blob/master/docs/CTCORECHANGELOG.md#version-900-december-3-2026).
-  * Android 17 (API 37) support. Your app's requirements are unchanged (compileSdk 35+, Android Gradle Plugin 8.1.1+, minSdk 23).
+  * Android 17 (API 37) support. The SDK needs compileSdk 35 or higher. The library's own `minSdkVersion` is 23, but React Native 0.76 and later need minSdk 24 in your app, and target Android Gradle Plugin 8.6.0 and Kotlin 1.9.
+  * CleverTap Android SDK 9.0.0 brings in kotlin-stdlib 2.0.10, appcompat 1.7.0, recyclerview 1.3.2, lifecycle-process 2.9.4 and work-runtime 2.10.2. Build your app with Kotlin 1.9 or later. See the updated dependency block in [install.md](docs/install.md#steps-for-android).
   * The native SDK is now Kotlin-first and stays fully compatible with Java. The React Native JS API is unchanged.
   * The SDK now also tries to send queued events when the app moves to the background. If the device is offline, they stay queued and are sent later.
   * Fixes client-side In-Apps not being removed when the server sends an empty list.
@@ -28,7 +29,9 @@ Version 5.0.0 *(December 4 2026)*
   * The minimum React Native version is now 0.76 (previously 0.65). React Native 0.76 is the first version whose default minimum iOS is 15.1, which CleverTap iOS SDK 7.9.1 and later need, and it meets the requirements of CleverTap Android SDK 9.0.0 without overrides. Stay on the previous SDK version if you use an older React Native.
 
 * **[Android Platform]**
-  * ExoPlayer (`com.google.android.exoplayer2`) is no longer supported. **Add AndroidX Media3 before updating**, see [Migrating from Exoplayer to AndroidX Media3](docs/install.md#migrating-from-exoplayer-to-androidx-media3-optional). Without Media3, video and audio In-Apps are not shown, and App Inbox messages with video or audio are removed from the device.
+  * `@Variable` fields must not be declared `final`. Remove `final` from any field you register as a variable.
+  * If your app targets Android 17, Portrait-only In-Apps are not shown on tablets (600dp and up) held in landscape, except header, footer and PIP In-Apps. Select both Portrait and Landscape when you create the campaign.
+  * ExoPlayer (`com.google.android.exoplayer2`) is no longer supported. **Add AndroidX Media3 before updating**, see [Migrating from Exoplayer to AndroidX Media3](docs/install.md#migrating-from-exoplayer-to-androidx-media3). Without Media3, video and audio In-Apps are not shown, and App Inbox messages with video or audio are removed from the device.
 
 * **[iOS Platform]**
   * The minimum iOS deployment target is now iOS 15.0 (previously iOS 9.0), as required by CleverTap iOS SDK 7.9.1 and later. Raise your app's deployment target before updating. Xcode 27 also rejects any pod target below iOS 15, so add the `post_install` hook from the [iOS 15 minimum and Xcode 27](docs/install.md#ios-15-minimum-and-xcode-27) section to your Podfile.

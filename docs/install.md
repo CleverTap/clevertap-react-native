@@ -228,10 +228,10 @@ If the build fails with `does not contain a binary artifact`, run `npx react-nat
 dependencies {
 	...
 	//androidx
-    implementation 'androidx.core:core:1.3.0'
-    implementation 'androidx.appcompat:appcompat:1.3.1'       //Mandatory for App Inbox
+    implementation 'androidx.core:core:1.13.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'       //Mandatory for App Inbox
     implementation 'androidx.fragment:fragment:1.3.6'         //Mandatory for InApp
-    implementation 'androidx.recyclerview:recyclerview:1.2.1' //Mandatory for App Inbox
+    implementation 'androidx.recyclerview:recyclerview:1.3.2' //Mandatory for App Inbox
     implementation 'androidx.viewpager:viewpager:1.0.0'       //Mandatory for App Inbox
     implementation "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0"
 
@@ -244,7 +244,7 @@ dependencies {
 
     //com.google
     implementation 'com.google.android.gms:play-services-base:17.6.0'
-    implementation 'com.google.firebase:firebase-messaging:21.0.0'
+    implementation 'com.google.firebase:firebase-messaging:23.0.6'
     implementation 'com.google.android.material:material:1.4.0'          //Mandatory for App Inbox
     implementation 'androidx.media3:media3-exoplayer:1.4.0'      //Optional for Audio/Video
     implementation 'androidx.media3:media3-exoplayer-hls:1.4.0'  //Optional for Audio/Video
@@ -263,9 +263,11 @@ dependencies {
 }
 ```
 
-### Migrating from `Exoplayer` to `AndroidX Media3` (Optional)
+### Migrating from `Exoplayer` to `AndroidX Media3`
 
-Clevertap ReactNative SDK supports `AndroidX Media3` from `v3.0.0+` to replace the deprecated `ExoPlayer` libraries. For migration change the following dependencies.
+CleverTap Android SDK 9.0.0 no longer supports ExoPlayer (`com.google.android.exoplayer2`). If you show audio or video In-Apps or App Inbox messages, replace the ExoPlayer dependencies with AndroidX Media3 **before updating**. The CleverTap React Native SDK supports `AndroidX Media3` from `v3.0.0+`.
+
+If you skip this, audio and video In-Apps are not shown, and App Inbox messages with audio or video are **removed from the device**. Apps that never use audio or video can skip it.
 
 |         Old Dependency | New Dependency      |
 |-----------------------:|:--------------------|
@@ -297,33 +299,5 @@ dependencies {
     implementation project(':clevertap-react-native')
 }
 ```
-
-### Troubleshooting
-#### Upgrading to clevertap-react-native v3.3.0
-
-To use `clevertap-react-native v3.3.0`, it is recommended to upgrade to **React Native v0.74+**.
-
-If you insist on using an older version of React Native, consider the following possible resolutions for common issues:
-
-##### For ReactNative v0.73
-**Error:** `Compiled with an incompatible version of Kotlin`
-
-**Resolution:** Force the Kotlin version in your root `build.gradle`:
-```gradle
-dependencies {
-  ....
-  classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.0"
-
-  // NOTE: Do not place your application dependencies here; they belong
-  // in the individual module build.gradle files
-}
-```
-
-##### For ReactNative v0.71 or v0.72
-**Error:** `java.lang.NullPointerException: Cannot invoke "String.length()" because "<parameter1>" is null`
-
-**Reference:** https://issuetracker.google.com/issues/342522142
-
-**Resolution:** Either upgrade to `AGP 8.0.0+` or use a specific version of D8/R8 compiler as recommended in [this comment](https://issuetracker.google.com/issues/342522142#comment8) 
 
 Now move on to [integrating the SDK](./integration.md).

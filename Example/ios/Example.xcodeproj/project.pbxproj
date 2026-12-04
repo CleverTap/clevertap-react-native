@@ -326,6 +326,7 @@
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				48BF78CA2AA5B5110091FF16 /* Embed Foundation Extensions */,
 				76462FD8122451C4F22BBA83 /* [CP] Copy Pods Resources */,
+				39D2B7CE37BEE71F108C6B48 /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
@@ -555,6 +556,23 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-NotificationContentSwift/Pods-NotificationContentSwift-resources.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		39D2B7CE37BEE71F108C6B48 /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-Example/Pods-Example-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-Example/Pods-Example-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Example/Pods-Example-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		4283A0E1A5F17492A4A79D79 /* [CP] Copy Pods Resources */ = {

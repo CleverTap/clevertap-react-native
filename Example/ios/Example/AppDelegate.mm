@@ -90,7 +90,7 @@
 
 #pragma mark - Scene lifecycle (required on iOS 27)
 
-// RCTAppDelegate (RN 0.74) builds the window in didFinishLaunching. This scene
+// RCTAppDelegate builds the window in didFinishLaunching. This scene
 // delegate attaches it to the scene and forwards the callbacks that moved off the
 // app delegate. Keep it in this file so the Xcode project does not need new files.
 @interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
