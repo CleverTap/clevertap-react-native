@@ -16,7 +16,7 @@ Version 5.0.0 *(December 4 2026)*
 
 * **[iOS Platform]**
   * Supports [CleverTap iOS SDK v7.9.2](https://github.com/CleverTap/clevertap-ios-sdk/blob/master/CHANGELOG.md#version-792-december-1-2026).
-  * Xcode 27 and iOS 27 support.
+  * Xcode 27 and iOS 27 support. Apps built with the iOS 26 SDK or later must adopt the UIScene lifecycle, see Breaking Changes below.
   * Advanced In-App Builder Interstitial (center) now draws its overlay edge to edge, behind the status bar and home indicator, and the Footer sits flush with the bottom edge of the screen.
   * Fixes In-App layouts on foldable iPhones: In-Apps fit the active screen, HTML In-Apps resize on rotation and unfolding, and close buttons are positioned safely.
   * Fixes events raised after `onUserLogin` being queued again on every call and never sent.
@@ -24,11 +24,16 @@ Version 5.0.0 *(December 4 2026)*
   * Fixes an Advanced In-App Builder Footer showing at a different height on iOS 26 and iOS 27.
 
 **Breaking Changes**
+* **[Android and iOS Platform]**
+  * The minimum React Native version is now 0.76 (previously 0.65). React Native 0.76 is the first version whose default minimum iOS is 15.1, which CleverTap iOS SDK 7.9.1 and later need, and it meets the requirements of CleverTap Android SDK 9.0.0 without overrides. Stay on the previous SDK version if you use an older React Native.
+
 * **[Android Platform]**
   * ExoPlayer (`com.google.android.exoplayer2`) is no longer supported. **Add AndroidX Media3 before updating**, see [Migrating from Exoplayer to AndroidX Media3](docs/install.md#migrating-from-exoplayer-to-androidx-media3-optional). Without Media3, video and audio In-Apps are not shown, and App Inbox messages with video or audio are removed from the device.
 
 * **[iOS Platform]**
-  * The minimum iOS deployment target is now iOS 15.0 (previously iOS 9.0), as required by CleverTap iOS SDK 7.9.1 and later. Raise your app's deployment target before updating. See the [iOS install instructions](docs/install.md#ios-with-podspec).
+  * The minimum iOS deployment target is now iOS 15.0 (previously iOS 9.0), as required by CleverTap iOS SDK 7.9.1 and later. Raise your app's deployment target before updating. Xcode 27 also rejects any pod target below iOS 15, so add the `post_install` hook from the [iOS 15 minimum and Xcode 27](docs/install.md#ios-15-minimum-and-xcode-27) section to your Podfile.
+  * Add the CleverTap `source` lines to your Podfile (see [CocoaPods source](docs/install.md#cocoapods-source-required-to-keep-receiving-updates)). CleverTap iOS SDK 7.9.2 is published to CleverTap's specs repo, not to CocoaPods trunk.
+  * Apps built with the iOS 26 SDK or later must use the UIScene lifecycle. An app without it logs a warning on iOS 26 and crashes at launch on iOS 27. Add a scene manifest and a `SceneDelegate`, and move deep link and universal link handling there. See [iOS 15 minimum and Xcode 27](docs/install.md#ios-15-minimum-and-xcode-27).
 
 Version 4.6.0 *(November 20 2026)*
 -------------------------------------------

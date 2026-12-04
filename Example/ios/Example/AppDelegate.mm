@@ -87,3 +87,68 @@
 }
 
 @end
+
+#pragma mark - Scene lifecycle (required on iOS 27)
+
+// RCTAppDelegate (RN 0.74) builds the window in didFinishLaunching. This scene
+// delegate attaches it to the scene and forwards the callbacks that moved off the
+// app delegate. Keep it in this file so the Xcode project does not need new files.
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+
+@implementation SceneDelegate
+
+- (void)scene:(UIScene *)scene
+    willConnectToSession:(UISceneSession *)session
+                 options:(UISceneConnectionOptions *)connectionOptions {
+  if (![scene isKindOfClass:[UIWindowScene class]]) { return; }
+  AppDelegate *appDelegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
+  appDelegate.window.windowScene = (UIWindowScene *)scene;
+  self.window = appDelegate.window;
+  [self.window makeKeyAndVisible];
+
+  for (UIOpenURLContext *context in connectionOptions.URLContexts) {
+    [self openURLContext:context];
+  }
+  for (NSUserActivity *activity in connectionOptions.userActivities) {
+    [self continueUserActivity:activity];
+  }
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+  for (UIOpenURLContext *context in URLContexts) {
+    [self openURLContext:context];
+  }
+}
+
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity {
+  [self continueUserActivity:userActivity];
+}
+
+- (void)windowScene:(UIWindowScene *)windowScene
+    didUpdateCoordinateSpace:(id<UICoordinateSpace>)previousCoordinateSpace
+        interfaceOrientation:(UIInterfaceOrientation)previousInterfaceOrientation
+             traitCollection:(UITraitCollection *)previousTraitCollection {
+  // RN's Dimensions update listens for this callback, which the app delegate used to get.
+  id<UIWindowSceneDelegate> appDelegate = (id<UIWindowSceneDelegate>)UIApplication.sharedApplication.delegate;
+  [appDelegate windowScene:windowScene
+      didUpdateCoordinateSpace:previousCoordinateSpace
+          interfaceOrientation:previousInterfaceOrientation
+               traitCollection:previousTraitCollection];
+}
+
+- (void)openURLContext:(UIOpenURLContext *)context {
+  [RCTLinkingManager application:UIApplication.sharedApplication
+                         openURL:context.URL
+               sourceApplication:context.options.sourceApplication
+                      annotation:context.options.annotation];
+}
+
+- (void)continueUserActivity:(NSUserActivity *)activity {
+  [RCTLinkingManager application:UIApplication.sharedApplication
+            continueUserActivity:activity
+              restorationHandler:^(NSArray<id<UIUserActivityRestoring>> * _Nullable restorableObjects) {}];
+}
+
+@end
