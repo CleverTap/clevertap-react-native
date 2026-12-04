@@ -41,7 +41,14 @@
   //                       launchConfigs:@[[[CleverTapReactLaunchConfig alloc] initWithConfig:configB]]];
   [[CleverTapReactManager sharedInstance] applicationDidLaunchWithOptions:launchOptions];
 
-  return [super application:application didFinishLaunchingWithOptions:launchOptions];
+  // React Native starts from the SceneDelegate instead: a link that launches the app
+  // is only in the scene's connectionOptions, and Linking.getInitialURL() reads the
+  // launch options React Native starts with.
+  return YES;
+}
+
+- (void)startReactNativeWithLaunchOptions:(NSDictionary *)launchOptions {
+  [super application:UIApplication.sharedApplication didFinishLaunchingWithOptions:launchOptions];
 }
 
 # pragma mark - Notification Categories
@@ -104,16 +111,56 @@
                  options:(UISceneConnectionOptions *)connectionOptions {
   if (![scene isKindOfClass:[UIWindowScene class]]) { return; }
   AppDelegate *appDelegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
+
+  // Start React Native with the launch options a non-scene app would have received, so
+  // Linking.getInitialURL() returns the link that launched the app.
+  NSDictionary *launchOptions = [self launchOptionsFromConnectionOptions:connectionOptions];
+
+  // A notification tap that launches the app reaches the scene, not the AppDelegate launch
+  // options. Give CleverTap that payload before JavaScript calls CleverTap.getInitialUrl().
+  if (launchOptions[UIApplicationLaunchOptionsRemoteNotificationKey]) {
+    [[CleverTapReactManager sharedInstance] applicationDidLaunchWithOptions:launchOptions];
+  }
+
+  [appDelegate startReactNativeWithLaunchOptions:launchOptions];
+
   appDelegate.window.windowScene = (UIWindowScene *)scene;
   self.window = appDelegate.window;
   [self.window makeKeyAndVisible];
 
+  // React Native already has this link as its initial URL. CleverTap does not, so only
+  // pass it to CleverTap for attribution.
   for (UIOpenURLContext *context in connectionOptions.URLContexts) {
-    [self openURLContext:context];
+    [CleverTap handleOpenURL:context.URL];
+  }
+}
+
+- (NSDictionary *)launchOptionsFromConnectionOptions:(UISceneConnectionOptions *)connectionOptions {
+  NSMutableDictionary *launchOptions = [NSMutableDictionary new];
+  NSDictionary *notificationUserInfo = connectionOptions.notificationResponse.notification.request.content.userInfo;
+  if (notificationUserInfo) {
+    launchOptions[UIApplicationLaunchOptionsRemoteNotificationKey] = notificationUserInfo;
+  }
+  UIOpenURLContext *urlContext = connectionOptions.URLContexts.anyObject;
+  if (urlContext) {
+    launchOptions[UIApplicationLaunchOptionsURLKey] = urlContext.URL;
+    if (urlContext.options.sourceApplication) {
+      launchOptions[UIApplicationLaunchOptionsSourceApplicationKey] = urlContext.options.sourceApplication;
+    }
+    if (urlContext.options.annotation) {
+      launchOptions[UIApplicationLaunchOptionsAnnotationKey] = urlContext.options.annotation;
+    }
   }
   for (NSUserActivity *activity in connectionOptions.userActivities) {
-    [self continueUserActivity:activity];
+    if ([activity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb]) {
+      launchOptions[UIApplicationLaunchOptionsUserActivityDictionaryKey] = @{
+        UIApplicationLaunchOptionsUserActivityTypeKey : activity.activityType,
+        @"UIApplicationLaunchOptionsUserActivityKey" : activity,
+      };
+      break;
+    }
   }
+  return launchOptions;
 }
 
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {

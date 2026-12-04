@@ -26,7 +26,7 @@ Version 5.0.0 *(December 4 2026)*
 
 **Breaking Changes**
 * **[Android and iOS Platform]**
-  * The minimum React Native version is now 0.76 (previously 0.65). React Native 0.76 is the first version whose default minimum iOS is 15.1, which CleverTap iOS SDK 7.9.1 and later need, and it meets the requirements of CleverTap Android SDK 9.0.0 without overrides. Stay on the previous SDK version if you use an older React Native.
+  * The minimum React Native version is now 0.76 (previously 0.65). React Native 0.76 is the first version whose default minimum iOS is 15.1, and it meets the requirements of CleverTap Android SDK 9.0.0 without overrides. Stay on the previous SDK version if you use an older React Native.
 
 * **[Android Platform]**
   * `@Variable` fields must not be declared `final`. Remove `final` from any field you register as a variable.
@@ -35,7 +35,7 @@ Version 5.0.0 *(December 4 2026)*
   * ExoPlayer (`com.google.android.exoplayer2`) is no longer supported. **Add AndroidX Media3 before updating**, see [Migrating from Exoplayer to AndroidX Media3](docs/install.md#migrating-from-exoplayer-to-androidx-media3). Without Media3, video and audio In-Apps are not shown, and App Inbox messages with video or audio are removed from the device.
 
 * **[iOS Platform]**
-  * The minimum iOS deployment target is now iOS 15.0 (previously iOS 9.0), as required by CleverTap iOS SDK 7.9.1 and later. Raise your app's deployment target before updating. Xcode 27 also rejects any pod target below iOS 15, so add the `post_install` hook from the [iOS 15 minimum and Xcode 27](docs/install.md#ios-15-minimum-and-xcode-27) section to your Podfile.
+  * The minimum iOS deployment target for your app is now iOS 15.1 (previously iOS 9.0), as required by React Native 0.76. The native CleverTap iOS SDK 7.9.1 and later needs iOS 15.0, and the SDK's podspec stays at 15.0. Raise your app's deployment target to 15.1 before updating. Xcode 27 also rejects any pod target below iOS 15, so add the `post_install` hook from the [iOS 15 minimum and Xcode 27](docs/install.md#ios-15-minimum-and-xcode-27) section to your Podfile.
   * Add the CleverTap `source` lines to your Podfile (see [CocoaPods source](docs/install.md#cocoapods-source-required-to-keep-receiving-updates)). CleverTap iOS SDK 7.9.2 is published to CleverTap's specs repo, not to CocoaPods trunk.
   * Apps built with the iOS 26 SDK or later must use the UIScene lifecycle. An app without it logs a warning on iOS 26 and crashes at launch on iOS 27. Add a scene manifest and a `SceneDelegate`, and move deep link and universal link handling there. See [iOS 15 minimum and Xcode 27](docs/install.md#ios-15-minimum-and-xcode-27).
 
