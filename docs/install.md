@@ -40,6 +40,196 @@ source 'https://cdn.cocoapods.org/'
 
 Keep the `cdn.cocoapods.org` line. It is still needed so other pods (for example SDWebImage) resolve. Both lines are required: once a Podfile declares any `source`, CocoaPods stops using the default CDN automatically. Existing installs keep working with no change. After editing the Podfile, run `pod install` from your `ios` directory.
 
+### iOS 15 minimum and Xcode 27
+
+Your app needs **iOS 15.1 or higher**. React Native 0.76 requires it, and an app at 15.0 cannot satisfy React-Core's pod requirements. The native CleverTap iOS SDK 7.9.1 and later has its own, lower minimum of iOS 15.0, but that does not apply to a React Native app. Xcode 27 does not build any target below iOS 15. Two changes are needed in your app.
+
+**1. Raise your app's deployment target to iOS 15.1 or higher.**
+
+- Set `platform :ios, min_ios_version_supported` in your `ios/Podfile`. This is a requirement, not a suggestion: it resolves to iOS 15.1 on React Native 0.76 and tracks the minimum of whatever React Native version you have installed. If you hardcode a version instead, it must be at least what your React Native version requires (15.1 for 0.76). With `platform :ios, '15.0'`, CocoaPods fails to resolve `React-Core` during `pod install`, and the `post_install` hook below cannot help because it runs after resolution.
+- Make sure your app target's deployment target in Xcode is also 15.1 or higher.
+- Pods keep their own minimums, and some (for example SDWebImage) declare lower ones, so also raise any pod below iOS 15 in a `post_install` hook. React Native's own pods are already at 15.1 and are left alone. If you already have a `post_install` block, add the loop inside it. Do not declare a second one.
+
+```ruby
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      if config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.0
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      end
+    end
+  end
+end
+```
+
+Run `pod install` again after editing the Podfile.
+
+**React Native 0.76 and Xcode 27:** the `fmt` pod that React Native 0.76 ships fails to compile as C++20 with the Xcode 27 compiler (`call to consteval function ... is not a constant expression`). If you hit it, build only that pod as C++17 by adding this inside the same `post_install` loop:
+
+```ruby
+if target.name == 'fmt'
+  config.build_settings['CLANG_CXX_LANGUAGE_STANDARD'] = 'c++17'
+end
+```
+
+**2. Adopt the UIScene lifecycle.** Apps built with the iOS 26 SDK or later must use UIScene. On iOS 26 an app without it logs a warning. On iOS 27 it crashes at launch (`EXC_BREAKPOINT` in UIKit, before any CleverTap code runs). Push notifications are not affected. Deep links and universal links move from the AppDelegate to the SceneDelegate, so forward them there. See the CleverTap iOS SDK [iOS 27 support guide](https://github.com/CleverTap/clevertap-ios-sdk/blob/7.9.2/docs/iOS27Support.md) for the native steps.
+
+For a React Native 0.76 app that uses `RCTAppDelegate`, which creates the window in `didFinishLaunching`, add this to `Info.plist`:
+
+```xml
+<key>UIApplicationSceneManifest</key>
+<dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+    <key>UISceneConfigurations</key>
+    <dict>
+        <key>UIWindowSceneSessionRoleApplication</key>
+        <array>
+            <dict>
+                <key>UISceneConfigurationName</key>
+                <string>Default Configuration</string>
+                <key>UISceneDelegateClassName</key>
+                <string>SceneDelegate</string>
+            </dict>
+        </array>
+    </dict>
+</dict>
+```
+
+then start React Native from a `SceneDelegate` instead of the `AppDelegate`. UIKit gives a link that launches the app to the scene's `connectionOptions`, not to the `AppDelegate` launch options, and `Linking.getInitialURL()` reads the launch options React Native starts with. So the scene rebuilds those launch options and starts React Native with them. Do not forward the launch link with `RCTLinkingManager` from `scene:willConnectToSession:options:` instead: that only posts a notification, which React Native listens for once JavaScript subscribes to `url` events, so a link that arrives earlier is lost. The same applies to a notification tap that launches the app: its payload is in `connectionOptions.notificationResponse`, and the scene passes it to `CleverTapReactManager` so `CleverTap.getInitialUrl()` returns the push deep link (`wzrk_dl`). Warm links are forwarded to React Native as before.
+
+The scene also passes each URL to `[CleverTap handleOpenURL:]`. CleverTap records link attribution from the AppDelegate `openURL` callback, and apps using scenes no longer receive that callback, so without this call attribution is lost.
+
+In `AppDelegate.h`, declare the start method:
+
+```objc
+- (void)startReactNativeWithLaunchOptions:(NSDictionary *)launchOptions;
+```
+
+In `AppDelegate.mm`, return `YES` at the end of `application:didFinishLaunchingWithOptions:` instead of calling `super`, and start React Native from the new method:
+
+```objc
+// at the end of application:didFinishLaunchingWithOptions:
+return YES;  // was: return [super application:application didFinishLaunchingWithOptions:launchOptions];
+
+- (void)startReactNativeWithLaunchOptions:(NSDictionary *)launchOptions {
+  [super application:UIApplication.sharedApplication didFinishLaunchingWithOptions:launchOptions];
+}
+```
+
+Then add the `SceneDelegate` to `AppDelegate.mm`. A standard React Native 0.76 `AppDelegate.mm` does not import `RCTLinkingManager`, so add these imports at the top of the file or the code below will not compile:
+
+```objc
+#import <React/RCTLinkingManager.h>
+#import <CleverTapSDK/CleverTap.h>
+#if __has_include(<CleverTapReact/CleverTapReactManager.h>)
+#import <CleverTapReact/CleverTapReactManager.h>
+#else
+#import "CleverTapReactManager.h"
+#endif
+```
+
+```objc
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+
+@implementation SceneDelegate
+
+- (void)scene:(UIScene *)scene
+    willConnectToSession:(UISceneSession *)session
+                 options:(UISceneConnectionOptions *)connectionOptions {
+  if (![scene isKindOfClass:[UIWindowScene class]]) { return; }
+  AppDelegate *appDelegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
+
+  // Start React Native with the launch options a non-scene app would have received.
+  NSDictionary *launchOptions = [self launchOptionsFromConnectionOptions:connectionOptions];
+
+  // A notification tap that launches the app reaches the scene, not the AppDelegate launch
+  // options. Give CleverTap that payload before JavaScript calls CleverTap.getInitialUrl().
+  if (launchOptions[UIApplicationLaunchOptionsRemoteNotificationKey]) {
+    [[CleverTapReactManager sharedInstance] applicationDidLaunchWithOptions:launchOptions];
+  }
+
+  [appDelegate startReactNativeWithLaunchOptions:launchOptions];
+
+  appDelegate.window.windowScene = (UIWindowScene *)scene;
+  self.window = appDelegate.window;
+  [self.window makeKeyAndVisible];
+
+  // React Native already has this link as its initial URL, so only CleverTap needs it here.
+  for (UIOpenURLContext *context in connectionOptions.URLContexts) {
+    [CleverTap handleOpenURL:context.URL];
+  }
+}
+
+- (NSDictionary *)launchOptionsFromConnectionOptions:(UISceneConnectionOptions *)connectionOptions {
+  NSMutableDictionary *launchOptions = [NSMutableDictionary new];
+  NSDictionary *notificationUserInfo = connectionOptions.notificationResponse.notification.request.content.userInfo;
+  if (notificationUserInfo) {
+    launchOptions[UIApplicationLaunchOptionsRemoteNotificationKey] = notificationUserInfo;
+  }
+  UIOpenURLContext *urlContext = connectionOptions.URLContexts.anyObject;
+  if (urlContext) {
+    launchOptions[UIApplicationLaunchOptionsURLKey] = urlContext.URL;
+    if (urlContext.options.sourceApplication) {
+      launchOptions[UIApplicationLaunchOptionsSourceApplicationKey] = urlContext.options.sourceApplication;
+    }
+    if (urlContext.options.annotation) {
+      launchOptions[UIApplicationLaunchOptionsAnnotationKey] = urlContext.options.annotation;
+    }
+  }
+  for (NSUserActivity *activity in connectionOptions.userActivities) {
+    if ([activity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb]) {
+      launchOptions[UIApplicationLaunchOptionsUserActivityDictionaryKey] = @{
+        UIApplicationLaunchOptionsUserActivityTypeKey : activity.activityType,
+        @"UIApplicationLaunchOptionsUserActivityKey" : activity,
+      };
+      break;
+    }
+  }
+  return launchOptions;
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+  for (UIOpenURLContext *context in URLContexts) { [self openURLContext:context]; }
+}
+
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity {
+  [self continueUserActivity:userActivity];
+}
+
+// React Native's Dimensions listens for this callback, which the AppDelegate used to receive.
+- (void)windowScene:(UIWindowScene *)windowScene
+    didUpdateCoordinateSpace:(id<UICoordinateSpace>)previousCoordinateSpace
+        interfaceOrientation:(UIInterfaceOrientation)previousInterfaceOrientation
+             traitCollection:(UITraitCollection *)previousTraitCollection {
+  id<UIWindowSceneDelegate> appDelegate = (id<UIWindowSceneDelegate>)UIApplication.sharedApplication.delegate;
+  [appDelegate windowScene:windowScene
+      didUpdateCoordinateSpace:previousCoordinateSpace
+          interfaceOrientation:previousInterfaceOrientation
+               traitCollection:previousTraitCollection];
+}
+
+- (void)openURLContext:(UIOpenURLContext *)context {
+  // CleverTap tracks link attribution (UTM, referrer) from the AppDelegate openURL
+  // callback, which scenes no longer call. Pass the URL here instead.
+  [CleverTap handleOpenURL:context.URL];
+  [RCTLinkingManager application:UIApplication.sharedApplication
+                         openURL:context.URL
+               sourceApplication:context.options.sourceApplication
+                      annotation:context.options.annotation];
+}
+
+- (void)continueUserActivity:(NSUserActivity *)activity {
+  [RCTLinkingManager application:UIApplication.sharedApplication
+            continueUserActivity:activity
+              restorationHandler:^(NSArray<id<UIUserActivityRestoring>> * _Nullable restorableObjects) {}];
+}
+
+@end
+```
+
 ### iOS with podspec
 - Add `pod 'clevertap-react-native', :path => '../node_modules/clevertap-react-native'` as a dependency in your ios/Podfile.
 
@@ -115,10 +305,10 @@ If the build fails with `does not contain a binary artifact`, run `npx react-nat
 dependencies {
 	...
 	//androidx
-    implementation 'androidx.core:core:1.3.0'
-    implementation 'androidx.appcompat:appcompat:1.3.1'       //Mandatory for App Inbox
+    implementation 'androidx.core:core:1.13.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'       //Mandatory for App Inbox
     implementation 'androidx.fragment:fragment:1.3.6'         //Mandatory for InApp
-    implementation 'androidx.recyclerview:recyclerview:1.2.1' //Mandatory for App Inbox
+    implementation 'androidx.recyclerview:recyclerview:1.3.2' //Mandatory for App Inbox
     implementation 'androidx.viewpager:viewpager:1.0.0'       //Mandatory for App Inbox
     implementation "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0"
 
@@ -131,34 +321,36 @@ dependencies {
 
     //com.google
     implementation 'com.google.android.gms:play-services-base:17.6.0'
-    implementation 'com.google.firebase:firebase-messaging:21.0.0'
+    implementation 'com.google.firebase:firebase-messaging:23.0.6'
     implementation 'com.google.android.material:material:1.4.0'          //Mandatory for App Inbox
-    implementation 'com.google.android.exoplayer:exoplayer:2.19.1'      //Optional for Audio/Video
-    implementation 'com.google.android.exoplayer:exoplayer-hls:2.19.1'  //Optional for Audio/Video
-    implementation 'com.google.android.exoplayer:exoplayer-ui:2.19.1'   //Optional for Audio/Video
+    implementation 'androidx.media3:media3-exoplayer:1.4.0'      //Optional for Audio/Video
+    implementation 'androidx.media3:media3-exoplayer-hls:1.4.0'  //Optional for Audio/Video
+    implementation 'androidx.media3:media3-ui:1.4.0'             //Optional for Audio/Video
     //implementation 'com.google.android.gms:play-services-ads:19.0.1'
 
 
     //clevertap
-    implementation 'com.clevertap.android:clevertap-android-sdk:8.6.0'
+    implementation 'com.clevertap.android:clevertap-android-sdk:9.0.0'
 
 
     // other libs
 	implementation 'com.github.bumptech.glide:glide:4.12.0' //Mandatory for App Inbox
 	
-    //Note - ExoPlayer/AndroidX Media3 dependencies are optional but all 3 are required for Audio/Video Inbox and InApp Messages
+    //Note - AndroidX Media3 dependencies are optional but all 3 are required for Audio/Video Inbox and InApp Messages (ExoPlayer is no longer supported from CleverTap Android SDK 9.0.0)
 }
 ```
 
-### Migrating from `Exoplayer` to `AndroidX Media3` (Optional)
+### Migrating from `Exoplayer` to `AndroidX Media3`
 
-Clevertap ReactNative SDK supports `AndroidX Media3` from `v3.0.0+` to replace the deprecated `ExoPlayer` libraries. For migration change the following dependencies.
+CleverTap Android SDK 9.0.0 no longer supports ExoPlayer (`com.google.android.exoplayer2`). If you show audio or video In-Apps or App Inbox messages, replace the ExoPlayer dependencies with AndroidX Media3 **before updating**. The CleverTap React Native SDK supports `AndroidX Media3` from `v3.0.0+`.
+
+If you skip this, audio and video In-Apps are not shown, and App Inbox messages with audio or video are **removed from the device**. Apps that never use audio or video can skip it.
 
 |         Old Dependency | New Dependency      |
 |-----------------------:|:--------------------|
-|     `com.google.android.exoplayer:exoplayer:2.19.1` | `androidx.media3:media3-exoplayer:1.1.1`     |
-| `com.google.android.exoplayer:exoplayer-hls:2.19.1` | `androidx.media3:media3-exoplayer-hls:1.1.1` |
-|  `com.google.android.exoplayer:exoplayer-ui:2.19.1` | `androidx.media3:media3-ui:1.1.1`  |
+|     `com.google.android.exoplayer:exoplayer:2.19.1` | `androidx.media3:media3-exoplayer:1.4.0`     |
+| `com.google.android.exoplayer:exoplayer-hls:2.19.1` | `androidx.media3:media3-exoplayer-hls:1.4.0` |
+|  `com.google.android.exoplayer:exoplayer-ui:2.19.1` | `androidx.media3:media3-ui:1.4.0`  |
 
 
 ## Manual Linking
@@ -184,33 +376,5 @@ dependencies {
     implementation project(':clevertap-react-native')
 }
 ```
-
-### Troubleshooting
-#### Upgrading to clevertap-react-native v3.3.0
-
-To use `clevertap-react-native v3.3.0`, it is recommended to upgrade to **React Native v0.74+**.
-
-If you insist on using an older version of React Native, consider the following possible resolutions for common issues:
-
-##### For ReactNative v0.73
-**Error:** `Compiled with an incompatible version of Kotlin`
-
-**Resolution:** Force the Kotlin version in your root `build.gradle`:
-```gradle
-dependencies {
-  ....
-  classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.0"
-
-  // NOTE: Do not place your application dependencies here; they belong
-  // in the individual module build.gradle files
-}
-```
-
-##### For ReactNative v0.71 or v0.72
-**Error:** `java.lang.NullPointerException: Cannot invoke "String.length()" because "<parameter1>" is null`
-
-**Reference:** https://issuetracker.google.com/issues/342522142
-
-**Resolution:** Either upgrade to `AGP 8.0.0+` or use a specific version of D8/R8 compiler as recommended in [this comment](https://issuetracker.google.com/issues/342522142#comment8) 
 
 Now move on to [integrating the SDK](./integration.md).

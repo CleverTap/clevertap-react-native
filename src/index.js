@@ -1,10 +1,11 @@
 import { DeviceEventEmitter, NativeEventEmitter, NativeModules, Platform } from 'react-native';
 
 const CleverTapReact = require('./NativeCleverTapModule').default;
-const EventEmitter = Platform.select({
-    ios: new NativeEventEmitter(CleverTapReact),
-    android: DeviceEventEmitter
-  });
+// Platform.select evaluates both entries, so build the iOS emitter only on iOS. On Android
+// old arch the module has no addListener/removeListeners and NativeEventEmitter warns.
+const EventEmitter = Platform.OS === 'ios'
+  ? new NativeEventEmitter(CleverTapReact)
+  : DeviceEventEmitter;
 // NativeModules.CleverTapReactEventEmitter ? new NativeEventEmitter(CleverTapReact) : DeviceEventEmitter;
 /**
 * Set the CleverTap React-Native library name with current version
@@ -14,7 +15,7 @@ const EventEmitter = Platform.select({
 // Must match Constants.LIBRARY_NAME (Android) and kCleverTapLibraryName (iOS) —
 // the natives re-stamp this name on every instance they wire.
 const libName = 'React-Native';
-const libVersion = 40600;
+const libVersion = 50000;
 CleverTapReact.setLibrary(libName,libVersion);
 
 function defaultCallback(method, err, res) {

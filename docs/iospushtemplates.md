@@ -15,6 +15,12 @@ CleverTap Push Templates SDK helps you engage with your users using fancy push n
 
 [(Back to top)](#table-of-contents)
 ## Installation
+> **Podfile prerequisites:** the notification extensions need iOS 15.0 or later, and CleverTap pods are now served from CleverTap's own specs repo. Put these two lines at the top of your `ios/Podfile`. Keep your app target at iOS 15.1 or higher (the React Native 0.76 minimum) and your extension targets at iOS 15.0 or higher. See [CocoaPods source](./install.md#cocoapods-source-required-to-keep-receiving-updates) and [iOS 15 minimum and Xcode 27](./install.md#ios-15-minimum-and-xcode-27).
+> ```ruby
+> source 'https://github.com/CleverTap/podspecs.git'
+> source 'https://cdn.cocoapods.org/'
+> ```
+
 - Go to File -> New -> Target -> Notification Service Extension and select Objective-C language
 
 ![NotificationServiceTarget](https://github.com/CleverTap/clevertap-react-native/blob/master/static/NotificationServiceTarget.png)
@@ -139,6 +145,8 @@ Add Notification Content Extension (Push Templates) in a React Native iOS Projec
 Notification Content Extension is an app extension that provides a custom interface when a user previews your notification in the notification center. To enable the functionality of CleverTap iOS Push templates, we need this extension in the project which act as subclass to our CTNotificationContent framework.
 
 ## Installation
+> **Podfile prerequisites:** add the CleverTap `source` lines at the top of your `ios/Podfile` and keep your app target at iOS 15.1 or higher and your extension targets at iOS 15.0 or higher. See the note under [Notification Service](#notification-service) above.
+
 - Open Example.xcodeproj (or your app’s .xcodeproj file) in the ios folder of React Native project. 
 - Go to File > New > Target… and search with the name “Notification Content Extension“
 
@@ -163,10 +171,13 @@ end
 
 The final Podfile should look something like this:
 ```
+source 'https://github.com/CleverTap/podspecs.git'
+source 'https://cdn.cocoapods.org/'
+
 require_relative '../node_modules/react-native/scripts/react_native_pods'
 require_relative '../node_modules/@react-native-community/cli-platform-ios/native_modules'
 
-platform :ios, '10.0'
+platform :ios, min_ios_version_supported
 
 use_frameworks!
 target 'NotificationContent' do
@@ -224,9 +235,11 @@ so we have added a # to comment the line
 ```
 The new Podfile should look like this:
 ```
+source 'https://github.com/CleverTap/podspecs.git'
+source 'https://cdn.cocoapods.org/'
 require_relative '../node_modules/react-native/scripts/react_native_pods'
 require_relative '../node_modules/@react-native-community/cli-platform-ios/native_modules'
-platform :ios, '12.4'
+platform :ios, min_ios_version_supported
 install! 'cocoapods', :deterministic_uuids => false
 use_frameworks!
 target 'NotificationContent' do

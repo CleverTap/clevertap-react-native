@@ -1,8 +1,9 @@
 package com.clevertap.react
 
+import android.content.ContextWrapper
+import com.facebook.react.bridge.BridgeReactContext
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.JavaScriptModule
-import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import org.junit.Assert.assertEquals
@@ -38,8 +39,12 @@ class CleverTapEventEmitterTest {
         }
     }
 
-    /** A ReactContext whose only job is returning the recording emitter. */
-    private class TestReactContext(private val recorder: RecordingEmitter) : ReactContext(null) {
+    /**
+     * A ReactContext whose only job is returning the recording emitter. RN 0.76 made
+     * ReactContext abstract, and BridgeReactContext needs a non-null base Context.
+     */
+    private class TestReactContext(private val recorder: RecordingEmitter) :
+        BridgeReactContext(ContextWrapper(null)) {
         @Suppress("UNCHECKED_CAST")
         override fun <T : JavaScriptModule> getJSModule(jsInterface: Class<T>): T = recorder as T
     }

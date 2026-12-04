@@ -41,8 +41,8 @@ android {
     defaultConfig {
         minSdkVersion 23
         targetSdkVersion 36
-        versionCode 460
-        versionName "4.6.0"
+        versionCode 500
+        versionName "5.0.0"
         buildConfigField("boolean", "IS_NEW_ARCHITECTURE_ENABLED", isNewArchitectureEnabled().toString())
     }
 
@@ -66,11 +66,13 @@ android {
 }
 
 dependencies {
-    api 'com.clevertap.android:clevertap-android-sdk:8.6.0'
+    api 'com.clevertap.android:clevertap-android-sdk:9.0.0'
     implementation 'com.android.installreferrer:installreferrer:2.2'
     //compile 'com.android.support:appcompat-v7:28.0.0'
     implementation 'com.facebook.react:react-native:+'
     implementation 'androidx.core:core-ktx:1.9.0'
     compileOnly 'androidx.annotation:annotation:1.2.0'
     testImplementation 'junit:junit:4.13.2'
+    // android.jar only has stubs for org.json; the custom template JSON parsing tests need the real one.
+    testImplementation 'org.json:json:20240303'
 }

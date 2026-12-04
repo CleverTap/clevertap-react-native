@@ -41,7 +41,14 @@
   //                       launchConfigs:@[[[CleverTapReactLaunchConfig alloc] initWithConfig:configB]]];
   [[CleverTapReactManager sharedInstance] applicationDidLaunchWithOptions:launchOptions];
 
-  return [super application:application didFinishLaunchingWithOptions:launchOptions];
+  // React Native starts from the SceneDelegate instead: a link that launches the app
+  // is only in the scene's connectionOptions, and Linking.getInitialURL() reads the
+  // launch options React Native starts with.
+  return YES;
+}
+
+- (void)startReactNativeWithLaunchOptions:(NSDictionary *)launchOptions {
+  [super application:UIApplication.sharedApplication didFinishLaunchingWithOptions:launchOptions];
 }
 
 # pragma mark - Notification Categories
@@ -84,6 +91,114 @@
 #else
   return [[NSBundle mainBundle] URLForResource:@"main" withExtension:@"jsbundle"];
 #endif
+}
+
+@end
+
+#pragma mark - Scene lifecycle (required on iOS 27)
+
+// RCTAppDelegate builds the window in didFinishLaunching. This scene
+// delegate attaches it to the scene and forwards the callbacks that moved off the
+// app delegate. Keep it in this file so the Xcode project does not need new files.
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+
+@implementation SceneDelegate
+
+- (void)scene:(UIScene *)scene
+    willConnectToSession:(UISceneSession *)session
+                 options:(UISceneConnectionOptions *)connectionOptions {
+  if (![scene isKindOfClass:[UIWindowScene class]]) { return; }
+  AppDelegate *appDelegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
+
+  // Start React Native with the launch options a non-scene app would have received, so
+  // Linking.getInitialURL() returns the link that launched the app.
+  NSDictionary *launchOptions = [self launchOptionsFromConnectionOptions:connectionOptions];
+
+  // A notification tap that launches the app reaches the scene, not the AppDelegate launch
+  // options. Give CleverTap that payload before JavaScript calls CleverTap.getInitialUrl().
+  if (launchOptions[UIApplicationLaunchOptionsRemoteNotificationKey]) {
+    [[CleverTapReactManager sharedInstance] applicationDidLaunchWithOptions:launchOptions];
+  }
+
+  [appDelegate startReactNativeWithLaunchOptions:launchOptions];
+
+  appDelegate.window.windowScene = (UIWindowScene *)scene;
+  self.window = appDelegate.window;
+  [self.window makeKeyAndVisible];
+
+  // React Native already has this link as its initial URL. CleverTap does not, so only
+  // pass it to CleverTap for attribution.
+  for (UIOpenURLContext *context in connectionOptions.URLContexts) {
+    [CleverTap handleOpenURL:context.URL];
+  }
+}
+
+- (NSDictionary *)launchOptionsFromConnectionOptions:(UISceneConnectionOptions *)connectionOptions {
+  NSMutableDictionary *launchOptions = [NSMutableDictionary new];
+  NSDictionary *notificationUserInfo = connectionOptions.notificationResponse.notification.request.content.userInfo;
+  if (notificationUserInfo) {
+    launchOptions[UIApplicationLaunchOptionsRemoteNotificationKey] = notificationUserInfo;
+  }
+  UIOpenURLContext *urlContext = connectionOptions.URLContexts.anyObject;
+  if (urlContext) {
+    launchOptions[UIApplicationLaunchOptionsURLKey] = urlContext.URL;
+    if (urlContext.options.sourceApplication) {
+      launchOptions[UIApplicationLaunchOptionsSourceApplicationKey] = urlContext.options.sourceApplication;
+    }
+    if (urlContext.options.annotation) {
+      launchOptions[UIApplicationLaunchOptionsAnnotationKey] = urlContext.options.annotation;
+    }
+  }
+  for (NSUserActivity *activity in connectionOptions.userActivities) {
+    if ([activity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb]) {
+      launchOptions[UIApplicationLaunchOptionsUserActivityDictionaryKey] = @{
+        UIApplicationLaunchOptionsUserActivityTypeKey : activity.activityType,
+        @"UIApplicationLaunchOptionsUserActivityKey" : activity,
+      };
+      break;
+    }
+  }
+  return launchOptions;
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+  for (UIOpenURLContext *context in URLContexts) {
+    [self openURLContext:context];
+  }
+}
+
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity {
+  [self continueUserActivity:userActivity];
+}
+
+- (void)windowScene:(UIWindowScene *)windowScene
+    didUpdateCoordinateSpace:(id<UICoordinateSpace>)previousCoordinateSpace
+        interfaceOrientation:(UIInterfaceOrientation)previousInterfaceOrientation
+             traitCollection:(UITraitCollection *)previousTraitCollection {
+  // RN's Dimensions update listens for this callback, which the app delegate used to get.
+  id<UIWindowSceneDelegate> appDelegate = (id<UIWindowSceneDelegate>)UIApplication.sharedApplication.delegate;
+  [appDelegate windowScene:windowScene
+      didUpdateCoordinateSpace:previousCoordinateSpace
+          interfaceOrientation:previousInterfaceOrientation
+               traitCollection:previousTraitCollection];
+}
+
+- (void)openURLContext:(UIOpenURLContext *)context {
+  // CleverTap tracks link attribution (UTM, referrer) from the AppDelegate openURL
+  // callback, which scenes no longer call. Pass the URL here instead.
+  [CleverTap handleOpenURL:context.URL];
+  [RCTLinkingManager application:UIApplication.sharedApplication
+                         openURL:context.URL
+               sourceApplication:context.options.sourceApplication
+                      annotation:context.options.annotation];
+}
+
+- (void)continueUserActivity:(NSUserActivity *)activity {
+  [RCTLinkingManager application:UIApplication.sharedApplication
+            continueUserActivity:activity
+              restorationHandler:^(NSArray<id<UIUserActivityRestoring>> * _Nullable restorableObjects) {}];
 }
 
 @end
