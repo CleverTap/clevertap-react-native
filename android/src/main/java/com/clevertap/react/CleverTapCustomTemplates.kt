@@ -6,7 +6,6 @@ import com.clevertap.android.sdk.inapp.customtemplates.CustomTemplateContext.Fun
 import com.clevertap.android.sdk.inapp.customtemplates.CustomTemplateContext.TemplateContext
 import com.clevertap.android.sdk.inapp.customtemplates.CustomTemplateException
 import com.clevertap.android.sdk.inapp.customtemplates.FunctionPresenter
-import com.clevertap.android.sdk.inapp.customtemplates.JsonTemplatesProducer
 import com.clevertap.android.sdk.inapp.customtemplates.TemplatePresenter
 import com.clevertap.android.sdk.inapp.customtemplates.TemplateProducer
 import com.facebook.react.bridge.Arguments
@@ -26,13 +25,14 @@ object CleverTapCustomTemplates {
             // later from JS. Each account gets the SAME json definitions, but wired
             // to presenters that know THAT account's id, so its template events can
             // be routed to the right JS handle. Parsing is delegated to the SDK's
-            // own JsonTemplatesProducer.
+            // own JsonTemplatesProducer (via the Java bridge: it is Kotlin-internal in SDK 9.0.0).
             CleverTapAPI.registerCustomInAppTemplates(TemplateProducer { ctConfig ->
-                JsonTemplatesProducer(
+                JsonTemplatesProducerBridge.define(
                     jsonDefinitions,
                     accountTemplatePresenter(ctConfig.accountId),
-                    accountFunctionPresenter(ctConfig.accountId)
-                ).defineTemplates(ctConfig)
+                    accountFunctionPresenter(ctConfig.accountId),
+                    ctConfig
+                )
             })
         }
     }

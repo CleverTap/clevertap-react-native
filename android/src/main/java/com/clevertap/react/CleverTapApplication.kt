@@ -13,9 +13,13 @@ open class CleverTapApplication : Application() {
      *
      * Example:
      * ```
-     * override fun launchConfigs() = listOf(
-     *     CleverTapLaunchConfig(CleverTapInstanceConfig.createInstance(this, "B-ID", "B-TOKEN", "in1"))
-     * )
+     * override fun launchConfigs(): List<CleverTapLaunchConfig> {
+     *     // createInstance is nullable since CleverTap Android SDK 9.0.0 (null only when the
+     *     // account ID or token is null).
+     *     val config = CleverTapInstanceConfig.createInstance(this, "B-ID", "B-TOKEN", "in1")
+     *         ?: return emptyList()
+     *     return listOf(CleverTapLaunchConfig(config))
+     * }
      * ```
      */
     open fun launchConfigs(): List<CleverTapLaunchConfig> = emptyList()

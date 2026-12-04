@@ -205,6 +205,25 @@ public class MainApplication extends CleverTapApplication implements ReactApplic
 }
 ```
 
+The same in Kotlin (the default for apps created with React Native 0.76 and later). Since CleverTap Android SDK 9.0.0, `createInstance` returns a nullable config (null only when the account ID or token is null), so handle the null:
+
+```kotlin
+import com.clevertap.android.sdk.CleverTapInstanceConfig
+import com.clevertap.react.CleverTapApplication
+import com.clevertap.react.CleverTapLaunchConfig
+import com.facebook.react.ReactApplication
+
+class MainApplication : CleverTapApplication(), ReactApplication {
+
+    override fun launchConfigs(): List<CleverTapLaunchConfig> {
+        val insurance = CleverTapInstanceConfig.createInstance(
+            this, "INSURANCE-ACCOUNT-ID", "INSURANCE-TOKEN", "eu1"
+        ) ?: return emptyList()
+        return listOf(CleverTapLaunchConfig(insurance))
+    }
+}
+```
+
 If your `Application` class does not extend `CleverTapApplication` and you call `CleverTapRnAPI.initReactNativeIntegration(this)` yourself in `onCreate()`, pass the list as the second argument:
 
 ```java
@@ -227,6 +246,31 @@ public class MainApplication extends Application implements ReactApplication {
                 this, "INSURANCE-ACCOUNT-ID", "INSURANCE-TOKEN", "eu1");
         CleverTapRnAPI.initReactNativeIntegration(this,
                 Collections.singletonList(new CleverTapLaunchConfig(insurance)));
+        // ...
+    }
+}
+```
+
+In Kotlin:
+
+```kotlin
+import android.app.Application
+import com.clevertap.android.sdk.ActivityLifecycleCallback
+import com.clevertap.android.sdk.CleverTapInstanceConfig
+import com.clevertap.react.CleverTapLaunchConfig
+import com.clevertap.react.CleverTapRnAPI
+import com.facebook.react.ReactApplication
+
+class MainApplication : Application(), ReactApplication {
+
+    override fun onCreate() {
+        super.onCreate()
+        ActivityLifecycleCallback.register(this)
+
+        val launchConfigs = listOfNotNull(
+            CleverTapInstanceConfig.createInstance(this, "INSURANCE-ACCOUNT-ID", "INSURANCE-TOKEN", "eu1")
+        ).map { CleverTapLaunchConfig(it) }
+        CleverTapRnAPI.initReactNativeIntegration(this, launchConfigs)
         // ...
     }
 }
@@ -286,6 +330,14 @@ If you supply your own CleverTap ID for the account, pass it with the launch con
 CleverTapInstanceConfig insurance = CleverTapInstanceConfig.createInstance(this, "INSURANCE-ACCOUNT-ID", "INSURANCE-TOKEN", "eu1");
 insurance.setEnableCustomCleverTapId(true);
 new CleverTapLaunchConfig(insurance, "CUST-88231");
+```
+
+```kotlin
+// Android (Kotlin)
+val insurance = CleverTapInstanceConfig.createInstance(this, "INSURANCE-ACCOUNT-ID", "INSURANCE-TOKEN", "eu1")
+    ?: return emptyList()
+insurance.enableCustomCleverTapId = true
+CleverTapLaunchConfig(insurance, "CUST-88231")
 ```
 
 ```objc
