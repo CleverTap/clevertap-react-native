@@ -98,6 +98,10 @@ const DEFAULT_ACCOUNT = null;
 // (accountId undefined) addresses the default account, any other handle its own account.
 const toAccountArg = (accountId) => (accountId === undefined ? DEFAULT_ACCOUNT : accountId);
 
+// A default parameter only covers undefined, and the Old Architecture iOS bridge rejects null in
+// debug builds. Native always gets a real boolean, and only an explicit true counts as true.
+const toBoolean = (value) => value === true;
+
 // Debug logs for the event routing pipeline. __DEV__ builds only.
 const routeDebug = (message) => {
     if (__DEV__) {
@@ -300,8 +304,8 @@ function createHandle(accountId) {
         // object does not expose it either.
 
         // --- Consent, personalization & connectivity ---
-        setOptOut: (userOptOut, allowSystemEvents = false) =>
-            CleverTapReact.setOptOut(userOptOut, allowSystemEvents, toAccountArg(accountId)),
+        setOptOut: (userOptOut, allowSystemEvents) =>
+            CleverTapReact.setOptOut(userOptOut, toBoolean(allowSystemEvents), toAccountArg(accountId)),
         setOffline: (value) =>
             CleverTapReact.setOffline(value, toAccountArg(accountId)),
         unmute: () =>
@@ -463,8 +467,8 @@ function createHandle(accountId) {
         // --- InApp controls ---
         suspendInAppNotifications: () =>
             CleverTapReact.suspendInAppNotifications(toAccountArg(accountId)),
-        discardInAppNotifications: (dismissInAppIfVisible = false) =>
-            CleverTapReact.discardInAppNotifications(dismissInAppIfVisible, toAccountArg(accountId)),
+        discardInAppNotifications: (dismissInAppIfVisible) =>
+            CleverTapReact.discardInAppNotifications(toBoolean(dismissInAppIfVisible), toAccountArg(accountId)),
         resumeInAppNotifications: () =>
             CleverTapReact.resumeInAppNotifications(toAccountArg(accountId)),
         dismissPipInApp: () =>
@@ -870,8 +874,8 @@ var CleverTap = {
      * @param {boolean} allowSystemEvents - Set to `true` to allow system-level event tracking.
      * @returns {void}
  */
-    setOptOut: function(userOptOut, allowSystemEvents = false) {
-        CleverTapReact.setOptOut(userOptOut, allowSystemEvents, DEFAULT_ACCOUNT);
+    setOptOut: function(userOptOut, allowSystemEvents) {
+        CleverTapReact.setOptOut(userOptOut, toBoolean(allowSystemEvents), DEFAULT_ACCOUNT);
     },
 
     /**
@@ -1548,8 +1552,8 @@ var CleverTap = {
      * The InApp Notifications will be displayed only once resumeInAppNotifications() is called.
      * @param {boolean} dismissInAppIfVisible - Optional. If true, dismisses the currently visible InApp notification.
      */
-    discardInAppNotifications: function (dismissInAppIfVisible = false) {
-        CleverTapReact.discardInAppNotifications(dismissInAppIfVisible, DEFAULT_ACCOUNT);
+    discardInAppNotifications: function (dismissInAppIfVisible) {
+        CleverTapReact.discardInAppNotifications(toBoolean(dismissInAppIfVisible), DEFAULT_ACCOUNT);
     },
 
     /**

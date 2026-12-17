@@ -500,7 +500,9 @@ RCT_EXPORT_METHOD(setOffline:(BOOL)enabled accountId:(NSString*)accountId) {
 
 #pragma mark - OptOut API
 
-RCT_EXPORT_METHOD(setOptOut:(BOOL)userOptOut allowSystemEvents:(NSNumber *)allowSystemEventsValue accountId:(NSString*)accountId) {
+// NSNumber must be marked nonnull or React logs a nullability error in debug builds.
+// Not _Nullable, React rejects that too. Release builds can still pass nil, hence the check below.
+RCT_EXPORT_METHOD(setOptOut:(BOOL)userOptOut allowSystemEvents:(NSNumber * _Nonnull)allowSystemEventsValue accountId:(NSString*)accountId) {
     BOOL allowSystemEvents = [allowSystemEventsValue isKindOfClass:[NSNumber class]] && [allowSystemEventsValue boolValue];
     RCTLogInfo(@"[CleverTap setOptOut and allowSystemEvents: %d, %d]", userOptOut, allowSystemEvents);
     [self withInstance:accountId run:^(CleverTap *instance) {
@@ -1455,7 +1457,8 @@ RCT_EXPORT_METHOD(suspendInAppNotifications:(NSString*)accountId) {
     }];
 }
 
-RCT_EXPORT_METHOD(discardInAppNotifications:(NSNumber *)dismissInAppIfVisibleValue accountId:(NSString*)accountId) {
+// _Nonnull for the same reason as setOptOut.
+RCT_EXPORT_METHOD(discardInAppNotifications:(NSNumber * _Nonnull)dismissInAppIfVisibleValue accountId:(NSString*)accountId) {
     BOOL dismissInAppIfVisible = [dismissInAppIfVisibleValue isKindOfClass:[NSNumber class]] && [dismissInAppIfVisibleValue boolValue];
     RCTLogInfo(@"[CleverTap discardInAppNotifications: %d]", dismissInAppIfVisible);
     [self withInstance:accountId run:^(CleverTap *instance) {
